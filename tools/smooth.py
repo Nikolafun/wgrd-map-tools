@@ -30,12 +30,12 @@ def slim(p,n=34):
     q=p.simplify(t)
     while len(q.exterior.coords)>n: t*=1.3; q=p.simplify(t)
     return q if q.is_valid else q.buffer(0)
-def smooth(B,objs,town,say=print,R=2600.,reach=5200.,tol=9):
+def smooth(B,objs,town,say=print,R=2600.,reach=5200.,tol=9,room=5000.): # room: free ground around a single site, so that the wide white line lies outside of its houses
     P=[Polygon(p) for p,_ in B]; out=[None]*len(B); pad=np.array([(x,y) for n,x,y in objs if PAD.search(n)]); tr=STRtree([Point(*q) for q in pad]); kd=cKDTree(pad); dense=np.array([len(x)>=5 for x in kd.query_ball_point(pad,1500)]) # paved ground, not a lonely stone
     solo=[i for i in range(len(B)) if not town[i]]; lock=unary_union([P[i] for i in range(len(B)) if town[i]]) if any(town) else Polygon()
     for i in solo:
         h=np.asarray(B[i][1]); H=unary_union([Point(*q).buffer(R) for q in h]); near=P[i].buffer(7000).intersection(H.buffer(reach)); idx=[j for j in tr.query(near) if near.contains(Point(*pad[j])) and dense[j]]
-        c=np.concatenate([h+np.array(d)*1500 for d in((-1,-1),(1,-1),(1,1),(-1,1))]+[pad[idx]]); m=len(idx)>60; s=concave_hull(MultiPoint(c),ratio=.45 if m else .8).buffer(700,join_style='mitre'); s=big(s.buffer(6000,join_style='mitre').buffer(-6000,join_style='mitre')); s=simple(s,h,.74)
+        c=np.concatenate([h+np.array(d)*1500 for d in((-1,-1),(1,-1),(1,1),(-1,1))]+[pad[idx]]); m=len(idx)>60; s=concave_hull(MultiPoint(c),ratio=.45 if m else .8).buffer(700,join_style='mitre'); s=big(s.buffer(6000,join_style='mitre').buffer(-6000,join_style='mitre')); s=simple(s,h,.74).buffer(room-700,join_style='mitre')
         for j in range(len(B)):
             if j!=i: s=s.difference((out[j] if out[j] is not None else P[j]).buffer(60))
         out[i]=slim(big(s))

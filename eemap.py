@@ -10,6 +10,8 @@
                                                     step 3: the EE scenario into a toolkit scenario that was cloned
                                                     from DONOR and retargeted to the imported map
   eemap.py plan MAP EE_SCENARIO DONOR PICTURE.png   the same as step 3, but only a picture of the result
+  eemap.py ground FILE.wmap                         step 3b: the detailed ground reaches as far as on the maps of Red Dragon
+  eemap.py picture FILE.wmap FILE.wscenario         step 4: zones, points and arrows on the picture in the battle menu
   eemap.py check FILE.wmap                          what a finished map must have
 
 Close the map and the scenario in the toolkit before steps 2 and 3. Every step can be repeated. See README.md."""
@@ -44,27 +46,29 @@ def donors(z,s):
             if shape(b)==(int(z),int(s)): print(k.split('\\')[-2])
         except Exception: pass
 def build(name,scenario,donor):
-    import numpy as np,layout; from world import Map,objects; from smooth import smooth,PAD; from scen import World,build as make,lookup,check,height_error
-    e=ee(); b=e.raw(next(iter(e.find(r'map\\scenario\\'+re.escape(scenario.lower())+r'\\leveldesign\.scenario$')),None) or sys.exit('no EE scenario '+scenario)); P='map\\scenario\\%s\\'%donor.lower(); D=rd_files(lambda k:k.startswith(P)); get=lambda x:D.get(P+x) or sys.exit('no Red Dragon scenario '+donor)
+    import numpy as np,layout; from world import Map,objects; from smooth import smooth,PAD; from scen import World,CONQUEST,build as make,lookup,check,height_error
+    e=ee(); b=e.raw(next(iter(e.find(r'map\\scenario\\'+re.escape(scenario.lower())+r'\\leveldesign\.scenario$')),None) or sys.exit('no EE scenario '+scenario)); P='map\\scenario\\%s\\'%donor.lower(); D=rd_files(lambda k:k.startswith((P,P[:-1]+'_destruction\\'))); get=lambda x:D.get(P+x) or sys.exit('no Red Dragon scenario '+donor)
     M=Map(e,'w_%s_v11'%name.lower()); B=layout.blocks(M); o,_=objects(e.raw('w_%s_v11|output\\save.boobspc'%name.lower()),PAD.search)
     G=smooth([(p,h) for p,h,_ in B],[(n,x,y) for n,L in o.items() for x,y in L],[t for *_,t in B]); W=World(M.H,M.SX,M.zones,np.concatenate([h for _,h in G])); d=height_error(W,b)
     if d>40: sys.exit('ground heights are off by %d: this map has another height scale'%d)
-    new,cz,dz,put=make(get('leveldesign.scenario'),b,W,G,name); K=lookup(get('commandzone\\leveldesign.kdt'),cz); Q=lookup(get('districtzone\\leveldesign.kdt'),dz); r=check(new,K,Q); print('ground height error',round(d),'| zones and areas found by the lookup',r)
+    new,cz,dz,put=make(get('leveldesign.scenario'),b,W,G,name,value=CONQUEST); K=lookup(get('commandzone\\leveldesign.kdt'),cz); Q=lookup(get('districtzone\\leveldesign.kdt'),dz); new2=make(D.get('map\\scenario\\%s_destruction\\leveldesign.scenario'%donor.lower()) or get('leveldesign.scenario'),b,W,G,name,lambda *a:0)[0]; r=check(new,K,Q)+check(new2,K,Q); print('ground height error',round(d),'| zones and areas found by the lookup',r)
     if any(a!=n for a,n in r): sys.exit('the lookup files do not match the areas')
-    return M,G,new,K,Q,put
+    return M,G,(new,new2),K,Q,put
 def scenario(name,sc,donor,file,title):
     from scen_put import put
     _,_,new,K,Q,_=build(name,sc,donor); put(file,new,K,Q,title,donor=donor)
 def plan(name,sc,donor,picture):
     import layout; from scen import zones_of
     M,G,new,_,_,put=build(name,sc,donor); S={'CommandPoints':'zone','StartingPoint':'start','StartingFOB':'','StartingCommandUnit':'','ReinforcementLocation':'arrow','AerialCorridor':'air'}
-    layout.preview(M,[(p,h,0) for p,h in G],picture,[g.exterior.coords for _,_,g in zones_of(new)],[(S[k],p[0],p[1],r) for k,_,p,r,_ in put if S[k]]); print(picture)
+    layout.preview(M,[(p,h,0) for p,h in G],picture,[g.exterior.coords for _,_,g in zones_of(new[0])],[(S[k],p[0],p[1],r) for k,_,p,r,_ in put if S[k]]); print(picture)
 def main():
-    a=sys.argv[1:]; N={'maps':0,'donors':2,'convert':1,'finish':1,'scenario':5,'plan':4,'check':1}
+    a=sys.argv[1:]; N={'maps':0,'donors':2,'convert':1,'finish':1,'scenario':5,'plan':4,'picture':2,'ground':1,'check':1}
     if not a or N.get(a[0])!=len(a)-1: return print(__doc__)
     c,a=a[0],a[1:]
     if c=='convert': import convert; convert.run(a[0],True)
     elif c=='finish': import finish; finish.run(a[0],True)
+    elif c=='picture': import preview; preview.run(*a)
+    elif c=='ground': import ground; ground.run(*a)
     elif c=='check': from nav_fix import WMap,report; report(WMap(a[0]))
     else: globals()[c](*a)
 if __name__=='__main__': main()

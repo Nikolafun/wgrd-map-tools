@@ -19,7 +19,8 @@ def put(path,scenario,cz,dz,name,log=print,donor=None):
     if not reg['target_wmap']: raise ValueError('the scenario is not attached to an imported map yet')
     if donor and reg['donor_variant'].lower()!=donor.lower(): raise ValueError('this scenario was cloned from %s, not from %s'%(reg['donor_variant'],donor))
     n=0
-    for end,b in(('leveldesign.scenario',scenario),('commandzone/leveldesign.kdt',cz),('districtzone/leveldesign.kdt',dz)): n+=c.execute('update record set payload=? where vpath like ?',(b,'%'+end)).rowcount
+    con,des=scenario if isinstance(scenario,tuple) else (scenario,)*2 # conquest counts zones, destruction and economy give their income
+    for end,b in(('leveldesign.scenario',con),('_destruction/leveldesign.scenario',des),('commandzone/leveldesign.kdt',cz),('districtzone/leveldesign.kdt',dz)): n+=c.execute('update record set payload=? where vpath like ?',(b,'%'+end)).rowcount
     log('files written',n); c.execute("update record set payload=? where kind='dic_text'",(name.encode(),)); reg['display_name']=name; c.execute('update scenario set name=?,registration=?',(name,json.dumps(reg,separators=(',',':')).encode())); fix=fixer(reg); left=set()
     for v,t,p in c.execute("select vpath,target,payload from record where vpath like '%.ndfbin'").fetchall():
         if not p: continue

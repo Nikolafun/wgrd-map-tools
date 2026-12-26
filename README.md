@@ -23,6 +23,7 @@ inside the toolkit's workspace. Keep only the converted map in its `Maps/wargame
 | 2 | `python eemap.py convert o1m4_borna` | writes the map as an AirLand map into the import folder |
 | 3 | toolkit | Map, Import map, AirLand Battle, choose the import folder and the only map in the list. The list shows the name of the AirLand map whose place it takes. Give it the right name and import |
 | 4 | `python eemap.py finish <mod>/assets/maps/<map>.wmap` | light, building models, water, bridges and routes |
+| 4b | `python eemap.py ground <mod>/assets/maps/<map>.wmap` | the detailed ground reaches as far as on the maps of RD, without a hard edge close to the camera |
 | 5 | `python eemap.py donors 10 4` | RD scenarios with 10 zones and 4 starting points: one of them becomes the base |
 | 6 | toolkit | Scenario: clone the base scenario, then change its map to the imported one |
 | 7 | `python eemap.py scenario o1m4_borna m13_borna_hammerhead _3x3_chongju_alt <mod>/assets/scenarios/<clone>.wscenario "#3vs3 Borna"` | writes the EE scenario into it |
@@ -39,6 +40,9 @@ the scenario without writing it, `eemap.py check file.wmap` tests a finished map
 | e3_demo (scenario "Fulda Gap") | 4x4 | none | yes | loads. Building areas were at a wrong height, corrected version not tested yet |
 | o1m4_borna | 3x3 | 4 | yes | not yet |
 | o3m3_anvers (scenario "Blood River") | 3x3 | 17 | yes | not yet |
+
+Zone points: EE gives every zone an income from 1 to 8. The conquest version of the scenario counts 1 for an income of 1 to 3 and 2 for 4 and more; the destruction and economy version keeps the EE income (`CONQUEST` in `tools/scen.py`).
+The outline of a single site (a farm, a small factory) is 5000 units away from its houses (`room` in `tools/smooth.py`), so that the wide white line in the game lies beside them.
 
 Known limits
 - Only 3x3 and 4x4 maps (`SLOT` in `tools/convert.py`). Another size needs an AirLand map of that size as its place.

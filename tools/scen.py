@@ -53,7 +53,8 @@ class World:
     def z(s,x,y):
         h=s.H.shape[0]; c,r=np.clip(np.array([x,y])/s.S*h-.5,0,h-1.001); i,j=int(r),int(c); f,g=r-i,c-j; H=s.H; return float((H[i,j]*(1-g)+H[i,j+1]*g)*(1-f)+(H[i+1,j]*(1-g)+H[i+1,j+1]*g)*f)
     def ok(s,p): i,j=int(p[1]*s.n/s.S),int(p[0]*s.n/s.S); return 0<=i<s.n and 0<=j<s.n and not s.bad[i,j]
-def build(donor,ee,W,blocks,seed,log=print):
+CONQUEST=lambda v:1 if (v or 1)<4 else 2 # EE only has income values (1 to 8); RD's conquest maps count 1 or 2 per zone
+def build(donor,ee,W,blocks,seed,log=print,value=lambda v:v or 1):
     '''donor, ee: bytes of the two .scenario files; blocks: [(outline, houses)]; returns the new file and the triangles of both lookup files'''
     Dz,Ez=zones_of(donor),zones_of(ee); D,E=Items(ndf_of(donor)),Items(ndf_of(ee)); ecp=E.of('CommandPoints'); ins=lambda p,Z:next((k for k,(i,n,g) in enumerate(Z) if g.contains(Point(*p))),None)
     Ez=[z for z in Ez if any(z[2].contains(Point(*c['xy'])) for c in ecp)]; dcp=D.of('CommandPoints'); log('zones',len(Dz),len(Ez),'| start points',len(D.of('StartingPoint')),len(E.of('StartingPoint')))
@@ -76,7 +77,7 @@ def build(donor,ee,W,blocks,seed,log=print):
     from scipy.optimize import linear_sum_assignment as lsa
     near=lsa(np.array([[z[2].distance(Point(*x['xy'])) for z in Dz] for x in dcp]))[1] # some maps have a command point just outside of its zone
     for x,k in zip(dcp,near.tolist()):
-        g=shape(k); e=next(q for q in ecp if g.contains(Point(*q['xy']))); place(x,e['xy']); ch[x['j']]['Points']=P_('<Ii',x_type(D.n,x['j'],'Points'),e['ex'].get('Points') or 1)
+        g=shape(k); e=next(q for q in ecp if g.contains(Point(*q['xy']))); place(x,e['xy']); ch[x['j']]['Points']=P_('<Ii',x_type(D.n,x['j'],'Points'),value(e['ex'].get('Points')))
     own=lambda x:min((q for a in(0,1) for q in dsp[a]),key=lambda q:np.hypot(*(q['xy']-x['xy'])))
     for a in(0,1):
         for x in dsp[a]: e=SP[x['name']]; place(x,e['xy'],np.arctan2(*(mid-e['xy'])[::-1])); taken.append(e['xy'])
