@@ -15,7 +15,7 @@ class Items:
         for i,(c,o) in enumerate(n.O):
             o=dict(o)
             if 'Position' not in o or str(o.get('AddOn'))[0]!='#': continue
-            j=int(o['AddOn'][1:]); a=dict(n.O[j][1]); p=U('<3f',bytes.fromhex(o['Position']),0); s.L.append(dict(i=i,j=j,kind=n.O[j][0].replace('TGameDesignAddOn_',''),name=a.get('Name'),xy=np.array(p[:2],float),rot=o.get('Rotation') or 0.,scale=U('<3f',bytes.fromhex(o['Scale']),0) if 'Scale' in o else None,ex=a))
+            j=int(o['AddOn'][1:]); a=dict(n.O[j][1]); p=U('<3f',bytes.fromhex(o['Position']),0); s.L.append(dict(i=i,j=j,kind=n.O[j][0].replace('TGameDesignAddOn_',''),name=a.get('Name'),xy=np.array(p[:2],float),z=p[2],rot=o.get('Rotation') or 0.,scale=U('<3f',bytes.fromhex(o['Scale']),0) if 'Scale' in o else None,ex=a))
     def of(s,k): return [x for x in s.L if x['kind']==k]
 def zones_of(b):
     L,q=areas(b); R=[]

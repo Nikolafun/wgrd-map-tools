@@ -45,10 +45,14 @@ can belong to other maps (toolkit 0.14.11). After the import:
 | 4 | toolkit | change the map of the clone to the imported one |
 | 5 | the command of step 3 with a title instead of `-` | the whole scenario of AirLand Battle |
 
+`python tools/camera.py <clone>.wscenario` then puts the camera at the start of a battle behind the starting points of the new map; the clone
+still has the places of its base map.
+
 The toolkit clones each scenario only once. `CONTENT@CLONED` instead of the base scenario builds the zones after one scenario and
 writes them into a clone of another one.
 
-The game lists added maps in the order of their scenario names, and the toolkit (0.14.11) refuses renamed scenarios.
+The game lists added maps in the order of their scenario names, and the toolkit (0.14.11) refuses renamed scenarios: choose base
+scenarios whose names sort the way you want.
 
 ## State
 
