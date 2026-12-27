@@ -48,7 +48,7 @@ can belong to other maps (toolkit 0.14.11). After the import:
 The toolkit clones each scenario only once. `CONTENT@CLONED` instead of the base scenario builds the zones after one scenario and
 writes them into a clone of another one.
 
-`tools/scen_sort.py` gives scenarios a sort letter: the game lists added maps in the order of their scenario names.
+The game lists added maps in the order of their scenario names, and the toolkit (0.14.11) refuses renamed scenarios.
 
 ## State
 
