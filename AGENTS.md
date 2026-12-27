@@ -23,6 +23,7 @@ Where things are
 | `tools/nav_fix.py`, `zones.py`, `gra.py`, `ends.py`, `swim.py`, `sim.py` | terrain codes, routes, bridge ends, swimming, a test drive |
 | `tools/world.py`, `layout.py`, `smooth.py`, `area.py` | houses and roads of an EE map -> building areas |
 | `tools/scen.py`, `scen_put.py` | EE scenario -> RD scenario, writing it into a .wscenario |
+| `tools/alb.py`, `scen_sort.py` | AirLand Battle scenario -> RD scenario; order in the map list |
 
 Checks after a change: `eemap.py finish` on a fresh import and once more on the result (the second run must change nothing important),
 `eemap.py check` must show 0 changes beside a gate, 0 ground road points in gates and no damaged files, then the toolkit's validation.

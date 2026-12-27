@@ -42,19 +42,27 @@ def rebuild(ndf,ch):
 def pair(D,E): # nearest in relative place
     f=lambda A:(np.array(A)-np.mean(A,0))/(np.ptp(np.array(A),0).max()+1); from scipy.optimize import linear_sum_assignment as l
     a,b=f(D),f(E); return l(((a[:,None]-b[None])**2).sum(2))[1]
+def raw_areas(b): # the lists as bytes, each with its count
+    p=28+12; assert b[p:p+4]==b'AREA'; _,n,k=U('<III',b,p+4); q=p+16; e=q+n-4; R=[]
+    for _ in range(k):
+        s0=q; c,=U('<I',b,q); q+=4
+        for _ in range(c): q=b.index(b'AREAEND0',q)+8
+        R.append(b[s0:q])
+    if q!=e: raise ValueError('area lists end at %d, not %d'%(q,e))
+    return R,e
 class World:
     '''heights and places where a unit can stand'''
     def __init__(s,H,S,zmesh,houses,top=43000.):
         from zones import Zones; import cv2; from scipy import ndimage as nd
-        s.H=H.astype(float)*top/65535; s.S=S; s.n=n=1600; z=Zones(zmesh) if not isinstance(zmesh,Zones) else zmesh; m=np.zeros((n,n),np.uint8)
-        for t in z.V[z.T[np.isin(z.T[:,3],(4,22,38,42,54)),:3]]: cv2.fillPoly(m,[np.round(t*n/S).astype(int)],1)
-        for x,y in houses: cv2.circle(m,(int(x*n/S),int(y*n/S)),3,1,-1)
+        s.H=H.astype(float)*top/65535; s.S=S; Sx,Sy=s.xy=S if isinstance(S,tuple) else (S,S); n=1600; k=n/max(Sx,Sy); nx,ny=round(Sx*k),round(Sy*k); s.k=k; z=Zones(zmesh) if not isinstance(zmesh,Zones) else zmesh; m=np.zeros((ny,nx),np.uint8)
+        for t in z.V[z.T[np.isin(z.T[:,3],(4,22,38,42,54)),:3]]: cv2.fillPoly(m,[np.round(t*k).astype(int)],1)
+        for x,y in houses: cv2.circle(m,(int(x*k),int(y*k)),3,1,-1)
         m=cv2.dilate(m,np.ones((5,5),np.uint8)); s.bad=m>0; _,s.ij=nd.distance_transform_edt(s.bad,return_indices=True)
     def z(s,x,y):
-        h=s.H.shape[0]; c,r=np.clip(np.array([x,y])/s.S*h-.5,0,h-1.001); i,j=int(r),int(c); f,g=r-i,c-j; H=s.H; return float((H[i,j]*(1-g)+H[i,j+1]*g)*(1-f)+(H[i+1,j]*(1-g)+H[i+1,j+1]*g)*f)
-    def ok(s,p): i,j=int(p[1]*s.n/s.S),int(p[0]*s.n/s.S); return 0<=i<s.n and 0<=j<s.n and not s.bad[i,j]
+        h,w=s.H.shape; c=np.clip(x/s.xy[0]*w-.5,0,w-1.001); r=np.clip(y/s.xy[1]*h-.5,0,h-1.001); i,j=int(r),int(c); f,g=r-i,c-j; H=s.H; return float((H[i,j]*(1-g)+H[i,j+1]*g)*(1-f)+(H[i+1,j]*(1-g)+H[i+1,j+1]*g)*f)
+    def ok(s,p): i,j=int(p[1]*s.k),int(p[0]*s.k); return 0<=i<s.bad.shape[0] and 0<=j<s.bad.shape[1] and not s.bad[i,j]
 CONQUEST=lambda v:1 if (v or 1)<4 else 2 # EE only has income values (1 to 8); RD's conquest maps count 1 or 2 per zone
-def build(donor,ee,W,blocks,seed,log=print,value=lambda v:v or 1):
+def build(donor,ee,W,blocks,seed,log=print,value=lambda v:v or 1,keep=False):
     '''donor, ee: bytes of the two .scenario files; blocks: [(outline, houses)]; returns the new file and the triangles of both lookup files'''
     Dz,Ez=zones_of(donor),zones_of(ee); D,E=Items(ndf_of(donor)),Items(ndf_of(ee)); ecp=E.of('CommandPoints'); ins=lambda p,Z:next((k for k,(i,n,g) in enumerate(Z) if g.contains(Point(*p))),None)
     Ez=[z for z in Ez if any(z[2].contains(Point(*c['xy'])) for c in ecp)]; dcp=D.of('CommandPoints'); log('zones',len(Dz),len(Ez),'| start points',len(D.of('StartingPoint')),len(E.of('StartingPoint')))
@@ -103,6 +111,8 @@ def build(donor,ee,W,blocks,seed,log=print,value=lambda v:v or 1):
         if k==1:
             body+=P_('<I',len(A))
             for m,(i,nm,_,_) in enumerate(A): g=shape(m); g=Polygon(g.exterior).simplify(400); o=np.array(g.exterior.coords)[:-1]; body+=rec(i,nm,area.body(o,W.z)[1]); v,t=area.tri(g); cz.append((i,v[t]))
+        elif k==2 and keep: # AirLand Battle has the same format: its building areas and places stay byte for byte
+            c0,_=raw_areas(ee); body+=c0[2]
         elif k==2:
             body+=P_('<I',len(blocks))
             for i,(p,h) in enumerate(blocks): nm=('zone_'+str(uuid.uuid5(uuid.NAMESPACE_URL,seed+str(i)))).encode(); body+=rec(i,nm,area.body(p,W.z)[1]); pts+=area.points(p,h,rng); v,t=area.tri(Polygon(p)); dz.append((i,v[t]))
@@ -111,6 +121,7 @@ def build(donor,ee,W,blocks,seed,log=print,value=lambda v:v or 1):
             body+=P_('<I',0)
     blk=b'AREA'+P_('<III',0,len(body)+4,len(L))+body; ndf=rebuild(ndf_of(donor),ch)
     g=b''.join(P_('<2f2I',x,y,0,1) for x,y in pts); k=len(g)+12; g=P_('<I',k+12)+b'GDP0'+P_('<4I',0,k,0,len(pts))+g+bytes(4)
+    if keep: x,q_=areas(ee); m,=U('<I',ee,q_); g=ee[q_+4+m:]
     r=P_('<III',4,3,len(blk))+blk+P_('<I',len(ndf))+ndf+g; new=donor[:10]+hashlib.md5(b'SCENARIO\r\n'+r).digest()+donor[26:28]+r # the game checks this sum
     log('areas',len(blocks),'garrison points',len(pts),'items',len(put)); return new,cz,dz,put
 def height_error(W,ee): # EE items stand on the ground: the difference tells whether the height scale is right

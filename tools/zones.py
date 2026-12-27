@@ -21,10 +21,10 @@ class Zones:
     def orient(s): # turn the wrong ones round
         k=s.turn()>0; s.T[k]=s.T[k][:,[0,2,1,3]]; return int(k.sum())
     def recode(s,a,b,but=None): k=s.T[:,3]==a; k&=~but if but is not None else True; s.T[k,3]=b; return int(k.sum())
-    def outside(s,H,S,water): # EE closes the land outside of the battlefield with the codes of deep water: such triangles lie well above the water
-        k=np.isin(s.T[:,3],(4,54)); t=s.V[s.T[:,:3]].astype(float); n=len(H); w=np.array([[1,1,1],[4,1,1],[1,4,1],[1,1,4],[1,1,0],[0,1,1],[1,0,1]],float); w/=w.sum(1)[:,None]; q=np.clip((np.einsum('kj,ijd->ikd',w,t)/S*n).astype(int),0,n-1); k&=np.median(H[q[:,:,1],q[:,:,0]],1)>water+1500
+    def outside(s,H,S,water): # S: the longer side of the map # EE closes the land outside of the battlefield with the codes of deep water: such triangles lie well above the water
+        k=np.isin(s.T[:,3],(4,54)); t=s.V[s.T[:,:3]].astype(float); n=np.array(H.shape[::-1]); S=np.array(S*n/n.max(),float); w=np.array([[1,1,1],[4,1,1],[1,4,1],[1,1,4],[1,1,0],[0,1,1],[1,0,1]],float); w/=w.sum(1)[:,None]; q=np.clip((np.einsum('kj,ijd->ikd',w,t)/S*n).astype(int),0,n-1); k&=np.median(H[q[:,:,1],q[:,:,0]],1)>water+1500
         from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc # steep river banks look the same but are small: only big pieces count
-        i=np.nonzero(k)[0]; c=np.unique(np.round(t[i].reshape(-1,2)),axis=0,return_inverse=True)[1].ravel(); r=np.repeat(np.arange(len(i)),3); m=coo_matrix((np.ones(len(r)),(r,c+len(i))),shape=(len(i)+3*len(i),)*2); l=cc(m,directed=False)[1][:len(i)] if len(i) else i; k[i]=np.bincount(l,np.abs(s.turn()[i])/2,minlength=1)[l]>.01*S*S if len(i) else False; return k
+        i=np.nonzero(k)[0]; c=np.unique(np.round(t[i].reshape(-1,2)),axis=0,return_inverse=True)[1].ravel(); r=np.repeat(np.arange(len(i)),3); m=coo_matrix((np.ones(len(r)),(r,c+len(i))),shape=(len(i)+3*len(i),)*2); l=cc(m,directed=False)[1][:len(i)] if len(i) else i; k[i]=np.bincount(l,np.abs(s.turn()[i])/2,minlength=1)[l]>.01*S[0]*S[1] if len(i) else False; return k
     def bytes(s):
         if s.T[:,:3].max()>=len(s.V): raise ValueError('triangle without a corner')
         s.orient()
@@ -65,7 +65,9 @@ def add_bridges(z,floor,water):
     for c,u,L,w in decks(floor,water):
         L2,W2=zone_size(L,w); v=np.array([-u[1],u[0]]); R=lambda l,h:Polygon([c+u*l/2*a+v*h/2*b for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])
         big=R(L2*1.1,W2*5); x0,y0,x1,y1=big.bounds; k=(mn[:,0]<x1)&(mx[:,0]>x0)&(mn[:,1]<y1)&(mx[:,1]>y0)
-        have=unary_union([p for p in(Polygon(t).buffer(1) for t in X[k]) if p.area>0]); hole=big.difference(have); deck=R(L2,W2); H=[g for g in getattr(hole,'geoms',[hole]) if g.area>1e5 and g.intersects(deck)]
+        have=unary_union([p for p in(Polygon(t).buffer(1) for t in X[k]) if p.area>0]); hole=big.difference(have); deck=R(L2,W2); pick=lambda h:[g for g in getattr(h,'geoms',[h]) if g.geom_type=='Polygon' and g.area>1e5 and g.intersects(deck)]; H=pick(hole)
+        if any(g.intersects(big.exterior) for g in H): # AirLand Battle: the roads are open on the banks as well, and the river has a gap below the bridge
+            wide=big.buffer(4*W2); k=(mn[:,0]<wide.bounds[2])&(mx[:,0]>wide.bounds[0])&(mn[:,1]<wide.bounds[3])&(mx[:,1]>wide.bounds[1])&wet; W_=unary_union([Polygon(t).buffer(1) for t in X[k]]); d=W2*.6; H=pick(W_.buffer(d).buffer(-d).difference(W_).intersection(R(L2,W2*2)).buffer(-1).buffer(1))
         for code,t in marks(c,u,L2,W2).items(): z.add(t,code)
         ar=0
         for g in H:
@@ -73,7 +75,7 @@ def add_bridges(z,floor,water):
             r=[np.array(q.coords)[:-1] for q in(g.exterior,*g.interiors)]; p=np.concatenate(r); t=p[e.triangulate_float64(p,np.cumsum([len(q) for q in r]).astype('<u4')).reshape(-1,3)]
             for code in(22,38,54): z.add(t,code)
             ar+=g.area
-        out.append(dict(centre=c.tolist(),length=L,width=w,hole=ar,touches_edge=any(g.intersects(big.exterior) for g in H)))
+        out.append(dict(centre=c.tolist(),length=L,width=w,hole=ar,touches_edge=any(g.intersection(big.exterior).length>W2 for g in H)))
     return out
 def decks(tri,water):
     """object floor triangles above the water -> list of (centre, direction, length, width, zmax)"""

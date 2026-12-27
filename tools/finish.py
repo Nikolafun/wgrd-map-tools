@@ -77,7 +77,7 @@ def walls(b,H,O,log): # building materials: the combined texture is only the pic
     for i in I:
         if h[i]>=nxt: h[i]+=d
     struct.pack_into('<55I',r,0,*h); r[16:32]=hashlib.md5(bytes(r[32:])).digest(); return bytes(r)
-def looks(w,log=print):
+def looks(w,log=print,alb=False):
     R=w.resources; sc,=R('/scenery.ndfbin'); s=w.res(sc); x=ndf_edit(s,lambda v:VNEW if v==VOLD else v,tabs=(b'STRG',b'TRAN'))
     if full(N(x))!=full(N(s)): w.put_res(sc,x); log('building mesh format set')
     gs,=R('/graphicsettings.ndfbin'); g=w.res(gs)
@@ -90,6 +90,7 @@ def looks(w,log=print):
         y,c=own_light(w.get(k)); n+=c
         if c: w.put(k,y)
     log('object light flags cleared',n)
+    if alb: return w # its pictures, ground and building materials are right as they are
     if first: # pictures change every time, so only together with the first light change
         for r in w.m['resources']:
             if r['role']=='preview': w.put_res(r,picture(w.res(r),bright)); log('brighter',r['vpath'].split('/')[-1])
@@ -100,11 +101,11 @@ def looks(w,log=print):
             b=w.res(r); y=walls(b,H,O,log)
             if y!=b: w.put_res(r,y)
     return w
-def run(path,write,log=print):
+def run(path,write,log=print,alb=False):
     import nav_fix,floor_fix
-    w=looks(WMap(path),log)
+    w=looks(WMap(path),log,alb)
     if write: w=w.save(); 
     if any(k.endswith('occlusioninfo_objectsonly.kdt') for k in w.names()): w=floor_fix.run(w,floor_fix.game_frame(),log); w=w.save() if write else w
     else: log('no bridges on this map')
-    w=nav_fix.run(w)
+    w=nav_fix.run(w,top=564435. if alb else 43000.)
     if write: w=w.save(); nav_fix.report(w); log('damaged files:',w.check() or 'none')

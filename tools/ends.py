@@ -13,8 +13,24 @@ def state(b,z):
     q=np.array([(x[a,:2]+x[c,:2])/2 for a,c in e]).reshape(-1,2); own=np.full(len(ro),-1)
     for k,l in enumerate(B): own[l]=k
     i=shapely.contains_xy(R,ro[:,0],ro[:,1]) if len(ro) else np.zeros(0,bool); return len(e),int((~shapely.contains_xy(g,q[:,0],q[:,1])).sum()) if len(q) else 0,int((i&(own>=0)&~on[own]).sum())
-def fix(b,z,log=print,closed=None): # closed: land outside of the battlefield
-    G=GRA(b); x,fl,K,B,ro,rfl,rl=parts(G); n0=len(x); fl=fl.copy(); g=area_of(z,82); R=g.union(area_of(z,86)); D=list(getattr(R,'geoms',[R])); n=len(x); B=[list(l) for l in B]; K=[set(l) for l in K]
+def fill(x,fl,K,B,D,log): # AirLand Battle left parts of some bridges without circles: a row of deck circles closes every gap
+    new=0
+    for c,u,L,W in D:
+        v=np.array([-u[1],u[0]]); q=x[:,:2]-c; s=q@u; k=np.nonzero((abs(s)<L/2)&(abs(q@v)<W/2)&(x[:,2]<BIG))[0]
+        if not len(k): continue
+        o=k[np.argsort(s[k])]; r=1800.; S=[(None,-L/2+900.-r,r)]+[(int(i),float(s[i]),float(x[i,2])) for i in o]+[(None,L/2-900.+r,r)]
+        for (a,p,ra),(b,q_,rb) in zip(S,S[1:]):
+            if q_-p<=ra+rb-250: continue
+            m=int(np.ceil((q_-p-ra-rb+500)/(2*r-500)));  last=a
+            for h in range(1,m+1):
+                t=p+ra-r+(q_-rb+r-p-ra+r)*h/(m+1); n=len(x); x=np.vstack([x,[*(c+u*t),r]]); fl=np.append(fl,fl[a if a is not None else b]|1); K.append(set()); B.append([])
+                if last is not None: K[last].add(n); K[n].add(last)
+                last=n; new+=1
+            if b is not None and last is not None: K[last].add(b); K[b].add(last)
+    if new: log('deck circles put into gaps',new)
+    return x,fl,K,B
+def fix(b,z,log=print,closed=None,D=()): # closed: land outside of the battlefield, D: the decks
+    G=GRA(b); x,fl,K,B,ro,rfl,rl=parts(G); n0=len(x); fl=fl.copy(); x,fl,K,B=fill(x,fl,[set(l) for l in K],[list(l) for l in B],D,log); g=area_of(z,82); R=g.union(area_of(z,86)); n=len(x); B=[list(l) for l in B]; K=[set(l) for l in K]
     inside=lambda A,p:shapely.contains_xy(A,p[:,0],p[:,1]); small=x[:,2]<BIG; k=inside(R,x)&small; mark=int((k&((fl&1)==0)).sum()); fl[k]|=1; on=(fl&1)>0
     # road points in the gates go to deck circles
     own=np.full(len(ro),-1)
@@ -24,9 +40,12 @@ def fix(b,z,log=print,closed=None): # closed: land outside of the battlefield
         if on[own[j]]: continue
         d=np.hypot(*(x[F,:2]-ro[j,:2]).T)-x[F,2]; c=F[d.argmin()]
         if d.min()>0: # none reaches it: a new deck circle between the point and the deck
-            v=x[c,:2]-ro[j,:2]; l=np.hypot(*v); p=ro[j,:2]+v/l*min(1200.,l/2); r=1800.
-            if not np.hypot(*(p-x[c,:2]))<r+x[c,2]-250 or not R.contains(Point(*p)): raise ValueError('no deck circle near a road point in a gate: %d'%d.min())
-            x=np.vstack([x,[*p,r]]); fl=np.append(fl,fl[c]); K.append({c}); K[c].add(n); B.append([]); c=n; n+=1; F=np.append(F,c); on=np.append(on,True); extra+=1
+            v=x[c,:2]-ro[j,:2]; l=np.hypot(*v); r=1800.; a=min(1200.,l/2); m=max(1,int(np.ceil((l-a-x[c,2]-r+250)/(2*r-250)))+1) if l-a>r+x[c,2]-250 else 1
+            if m>3: raise ValueError('no deck circle near a road point in a gate: %d'%d.min())
+            for h in range(m,0,-1): # from the deck to the point
+                p=ro[j,:2]+v/l*(a+(l-a)*(h-1)/m)
+                if not R.contains(Point(*p)): raise ValueError('a new deck circle would lie outside of the deck')
+                x=np.vstack([x,[*p,r]]); fl=np.append(fl,fl[c]); K.append({c}); K[c].add(n); B.append([]); c=n; n+=1; F=np.append(F,c); on=np.append(on,True); extra+=1
         B[own[j]].remove(j); B[c].append(j); moved+=1
     # a ground circle on top of the deck circle, in the gate
     twin={}; cut=0

@@ -29,6 +29,9 @@ and unique, otherwise the toolkit reports "invalid scenery registration".
   the middle of each link between a deck circle and a ground circle lies inside a gate, and no road point in a gate or on a deck
   belongs to a ground circle. Break it, and vehicles on fast move go below the bridge although normal move works. `ends.py`.
 
+- AirLand Battle: heights are u16 x 564435 / 65535. Its rivers have only code 54, RD wants 22 on the same triangles as well. The river has a gap
+  below each bridge that has to be filled, and some bridges have parts without circles (carte_multi_couloir_11): `ends.fill`.
+
 ## Routes (`mapinfo.win`, sections PATH)
 Circles with links; sets 0 helicopters, 1 swimmers, 2 vehicles, 3 infantry. Circles are sorted by size. EE has no swimming set:
 `swim.py` adds circles over the river.

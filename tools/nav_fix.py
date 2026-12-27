@@ -17,8 +17,11 @@ def on_deck(x,D,grow=1.): # which circles have their centre on a bridge, and on 
     return o
 def mark_decks(b,D,i,log): # bit 0 of a circle: the unit stands on the object floor, not on the ground
     g=GRA(b); x,fl,*r=parts(g); fl=fl.copy(); o=on_deck(x,D); k=(o>=0)&(x[:,2]<20000); n=int(((fl&1)==0)[k].sum()); fl[k]|=1; log('set',i,'circles on decks',int(k.sum()),'newly marked',n); return write(g,x,fl,*r)
-def run(w,log=say):
-    z=Zones(w.get('zones.mesh')); water=level(w); G_=heights(w.get('heightfieldhighdef.tgv_pc'))*43000./65535; S_=float(GRA(next(d for t,i,d in mapinfo(w.get('mapinfo.win'))[1] if t==b'PATH' and i==2)).size); dry=z.outside(G_,S_,water); closed=unary_union([Polygon(t).buffer(5) for t in z.V[z.T[dry,:3]].astype(float)]) if dry.any() else None; n=z.recode(4,22,dry); log('closed land outside of the battlefield:',int(dry.sum()),'triangles |' ,'river triangles changed:',n,'| triangles turned the right way:',z.orient()); f=deckfloor(w)
+def run(w,log=say,top=43000.):
+    z=Zones(w.get('zones.mesh')); water=level(w); G_=heights(w.get('heightfieldhighdef.tgv_pc'))*top/65535; S_=float(GRA(next(d for t,i,d in mapinfo(w.get('mapinfo.win'))[1] if t==b'PATH' and i==2)).size); dry=z.outside(G_,S_,water); closed=unary_union([Polygon(t).buffer(5) for t in z.V[z.T[dry,:3]].astype(float)]) if dry.any() else None; n=z.recode(4,22,dry);
+    if not np.isin(z.T[:,3],(4,22)).any() and top>1e5: # AirLand only has the code of deep water: Red Dragon wants the river code for swimmers as well
+        k=(z.T[:,3]==54)&~dry; q=z.T[k].copy(); q[:,3]=22; z.T=np.vstack([z.T,q]); dry=np.r_[dry,np.zeros(len(q),bool)]; log('river code added to',int(k.sum()),'water triangles')
+    log('closed land outside of the battlefield:',int(dry.sum()),'triangles |' ,'river triangles changed:',n,'| triangles turned the right way:',z.orient()); f=deckfloor(w)
     if (z.T[:,3]==86).any(): log('bridge marks are already there')
     elif not len(f): log('no bridges on this map')
     else:
@@ -27,7 +30,7 @@ def run(w,log=say):
     D=decks(f,water) if (f[:,:,2]>water+50).any() else []
     for i in(2,3):
         new[i]=mark_decks(P[i],D,i,log)
-        if (z.T[:,3]==82).any(): new[i]=ends.fix(new[i],z,log,closed)
+        if (z.T[:,3]==82).any(): new[i]=ends.fix(new[i],z,log,closed,D if top>1e5 else ())
     if not np.isin(z.T[:,3],(22,54)).any(): new[1]=new[2]; log('no water on this map')
     else: g=GRA(new[2]); river=copy.copy(z); river.T=z.T[~z.outside(G_,S_,water)]; new[1],k,a,left=swim(g,river,float(g.size),under=lambda x:on_deck(x,D)>=0); log('swimming: circles',k,'links',a,'water left %.2f%%'%(100*left))
     w.put('mapinfo.win',mapinfo_write(v,[(t,i,new.get(i,d) if t==b'PATH' else d) for t,i,d in S]))

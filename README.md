@@ -32,6 +32,24 @@ inside the toolkit's workspace. Keep only the converted map in its `Maps/wargame
 Do steps 4 and 7 while the toolkit is not busy with that file. They can be repeated. `eemap.py plan ...` draws a picture of
 the scenario without writing it, `eemap.py check file.wmap` tests a finished map.
 
+## Maps of AirLand Battle
+
+The toolkit imports these itself (Map, Import map, AirLand Battle). Choose by the **file name in the tooltip**: the names in the list
+can belong to other maps (toolkit 0.14.11). After the import:
+
+| Step | Who | What |
+| --- | --- | --- |
+| 1 | `python eemap.py finishalb <map>.wmap` | water level, bridge decks, bridge marks and gates, routes over bridges, swimming routes. Looks and ground stay as they are |
+| 2 | toolkit | clone a base scenario of RD |
+| 3 | `python eemap.py alb Z_11_Oslo_v11.dat conquete_z11 _2x3_tohoku_alt <clone>.wscenario -` | writes only the zones. Without this the toolkit refuses the next step when the base scenario is bigger than the map |
+| 4 | toolkit | change the map of the clone to the imported one |
+| 5 | the command of step 3 with a title instead of `-` | the whole scenario of AirLand Battle |
+
+The toolkit clones each scenario only once. `CONTENT@CLONED` instead of the base scenario builds the zones after one scenario and
+writes them into a clone of another one.
+
+`tools/scen_sort.py` gives scenarios a sort letter: the game lists added maps in the order of their scenario names.
+
 ## State
 
 | Map | Size | Bridges | Converted, imported, toolkit check | Seen in the game |
@@ -40,6 +58,10 @@ the scenario without writing it, `eemap.py check file.wmap` tests a finished map
 | e3_demo (scenario "Fulda Gap") | 4x4 | none | yes | loads. Building areas were at a wrong height, corrected version not tested yet |
 | o1m4_borna | 3x3 | 4 | yes | not yet |
 | o3m3_anvers (scenario "Blood River") | 3x3 | 17 | yes | not yet |
+| o1m2_hanovre (scenario "Highway to Hell") | 3x3 | - | yes | not yet |
+| o3m2_ramstein (scenario "Frontline") | 3x3 | none | yes | not yet |
+
+Five AirLand Battle maps went through `finishalb` or the steps above; bridges and routes pass `eemap.py check`, none was seen in the game yet.
 
 Zone points: EE gives every zone an income from 1 to 8. The conquest version of the scenario counts 1 for an income of 1 to 3 and 2 for 4 and more; the destruction and economy version keeps the EE income (`CONQUEST` in `tools/scen.py`).
 The outline of a single site (a farm, a small factory) is 5000 units away from its houses (`room` in `tools/smooth.py`), so that the wide white line in the game lies beside them.

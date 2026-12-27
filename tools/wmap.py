@@ -25,6 +25,8 @@ class WMap:
             c=s.new.get(k) or s.dat[s.fo+a:s.fo+a+n]; r=s.R[k]
             if k not in s.new and md(c)!=h[r+16:r+32]: raise ValueError('checksum of '+k)
             struct.pack_into('<QQ',h,r,at,len(c)); h[r+16:r+32]=md(c); T[k]=(at,len(c)); z=-len(c)%8192; out+=[c,bytes(z)]; at+=len(c)+z
+        z=s.dat[-8192:]
+        if b'-PACK\0' in z[8000:] and not z[:8000].strip(b'\0') or b'WGRD-PACK' in z: out.append(z); at+=len(z) # the toolkit's own mark at the end
         struct.pack_into('<I',h,37,at); h[49:65]=md(bytes(h[s.do:s.do+s.dl])); return b''.join([bytes(h)]+out),T
     def save(s):
         d,T=s.build(); body=s.body; q=json.loads(body); same=not s.new

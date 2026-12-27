@@ -8,9 +8,19 @@ U=struct.unpack_from
 def game_frame():
     '''the object floor of a map of the installed game: only its outer frame is used'''
     d,o=walk(os.path.join(settings.rd(),'Maps','WarGame','PC','_3x3_Chongju_v11.dat')); a,n=next(v for k,v in o.items() if k.endswith('occlusioninfo_objectsonly.kdt')); return bytes(d[a:a+n])
+def empty(frame):
+    '''no bridges: tiny pieces deep under the ground (a floor without any triangle cannot be written)'''
+    g=np.stack(np.meshgrid(np.arange(8)*4000.+4000,np.arange(8)*4000.+4000),-1).reshape(-1,2); return kdt(frame,g[:,None]+np.array([[0,0],[900.,0],[0,900.]]),np.full((64,3),-20000.)+np.arange(64)[:,None]*10)[0]
+def sink(b,by=80000.):
+    '''the same floor far under the ground; keeps its structure, for the toolkit's import'''
+    j=b.index(b'EUG0'); D=dict(N(b[j:]).O[0][1]); b=bytearray(b); s=bytes.fromhex(D['Storage']); at=b.index(s[:4096]); q=at+D['OffsetOfMainNode']
+    for k in('BoundingBoxMin','BoundingBoxMax'): x=bytes.fromhex(D[k]); assert b.count(x)==1; p=b.index(x)+8; struct.pack_into('<f',b,p,U('<f',b,p)[0]-by)
+    for i in range(6):
+        if U('<I',b,q+8*i)[0] in(2,0x20000002): struct.pack_into('<f',b,q+8*i+4,U('<f',b,q+8*i+4)[0]-by)
+    return bytes(b)
 def decks_only(b,frame,water):
     t=triangles(b); k=t[:,:,2].min(1)>water+50
-    if not k.any(): return None
+    if not k.any(): return empty(frame)
     new,_=kdt(frame,t[k][:,:,:2],t[k][:,:,2]); q=triangles(new)
     if len(q)!=k.sum() or np.abs(np.sort(q.reshape(-1,3),0)-np.sort(t[k].reshape(-1,3),0)).max()>90: raise ValueError('deck floor does not read back')
     return new
@@ -42,7 +52,8 @@ def vanilla_water(b,water,log=print):
     return out
 def run(w,frame,log=print):
     b=w.get('occlusioninfo_objectsonly.kdt'); t=triangles(b); R=w.resources('mapconstante.ndfbin'); assert len(R)==1,len(R); m=w.res(R[0]); g=water=[dict(o)['WaterHeight'] for c_,o in N(m).O if c_=='TLevelBuildGeoDatabase'][0]; wet=(t[:,:,2].max(1)<water+50).sum()
-    if wet>50:
+    if t[:,:,2].max()<-15000: log('no bridges'); w.put('occlusioninfo_objectsonly.kdt',empty(frame))
+    elif wet>50:
         x=decks_only(b,frame,water); log('water level',water,'river triangles taken out of the deck floor',int(wet)); w.put('occlusioninfo_objectsonly.kdt',x)
     else: log('deck floor is clean')
     w.put_res(R[0],vanilla_water(m,g,log)); return w

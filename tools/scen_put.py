@@ -1,6 +1,6 @@
 """put(file.wscenario, scenario, zone lookup, area lookup, name): writes a built scenario into the toolkit's scenario file
 and repairs the names that the toolkit writes wrong after a change of the map (else the game does not find scripts and videos)."""
-import re,json,sqlite3
+import re,os,json,sqlite3,shutil,tempfile,functools
 from fmt import U,N,ndf_edit,raw
 def strings(b): return N(b).S+N(b).X
 def fixer(reg):
@@ -14,6 +14,21 @@ def fixer(reg):
         if rest: x=x.replace(M+rest,M)
         return re.sub(rb'^Patchable/Map/'+re.escape(M)+rb'(_Destruction)?/scripting/Dialog$',b'Patchable/Map/'+don+b'/scripting/Dialog',x).replace(M+b'_Destruction/CutSceneVideos',M+b'/CutSceneVideos')
     return fix
+def on_copy(f): # SQLite wants to delete its journal, which is not allowed in every folder: work on a copy, then write the bytes back
+    @functools.wraps(f)
+    def g(path,*a,**k):
+        d=tempfile.mkdtemp(); t=os.path.join(d,'s.db'); shutil.copyfile(path,t); r=f(t,*a,**k)
+        if os.path.exists(path+'-journal'): raise ValueError('the scenario is open in the toolkit')
+        with open(t,'rb') as i,open(path,'wb') as o: shutil.copyfileobj(i,o)
+        shutil.rmtree(d); return r
+    return g
+@on_copy
+def areas(path,scenario,cz,dz,log=print):
+    '''only the areas and items, before the scenario is moved to the new map: the toolkit refuses zones that lie outside of it'''
+    c=sqlite3.connect(path); con,des=scenario if isinstance(scenario,tuple) else (scenario,)*2; n=0
+    for end,b in(('leveldesign.scenario',con),('_destruction/leveldesign.scenario',des),('commandzone/leveldesign.kdt',cz),('districtzone/leveldesign.kdt',dz)): n+=c.execute('update record set payload=? where vpath like ?',(b,'%'+end)).rowcount
+    c.commit(); c.close(); log('areas written, files',n)
+@on_copy
 def put(path,scenario,cz,dz,name,log=print,donor=None):
     c=sqlite3.connect(path); reg=json.loads(c.execute('select registration from scenario').fetchone()[0])
     if not reg['target_wmap']: raise ValueError('the scenario is not attached to an imported map yet')

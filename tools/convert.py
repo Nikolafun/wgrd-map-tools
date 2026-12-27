@@ -2,7 +2,10 @@
 EE map -> an AirLand map file in the import folder. The toolkit then imports it from there."""
 import sys,os,re,zlib,hashlib,struct,shutil,pickle,time
 from ee2alb import convert,pack,mesh_drop
-from fmt import N,ndf_edit,walk
+import numpy as np
+from fmt import N,ndf_edit,walk,kdt
+from floor import triangles
+from floor_fix import sink
 from eefs import EE
 from wmap import mapinfo
 import settings
@@ -39,6 +42,10 @@ def run(name,write=False,log=print):
         kinds=[dict(q).get('MaterialType') for c,q in N(mats(N_[K])).O if c=='TMeshMaterial']; far=kinds.count('ImposteurSurface') # sheets over the corn fields, for far away; later games have no such thing
         if far and far<len(kinds): raise SystemExit('corn field sheets and other meshes in one file: not solved yet')
         N_[K]=small_mesh(log) if far else materials(N_[K])
+    K='output\\occlusioninfo_objectsonly.kdt'
+    if K not in N_: # a map without bridges: not those of the AirLand file, but one tiny piece deep under the ground
+        d,o=walk(os.path.join(settings.alb(),PC,SLOT[size])); q,n=o[K]; old=bytes(d[q:q+n]); N_[K]=sink(bytes(d[q:q+n])); t=triangles(N_[K]); log('no bridges: the deck floor lies under the ground',t[:,:,2].min(),t[:,:,2].max())
+        if t[:,:,2].max()>-15000: raise ValueError('deck floor')
     T=os.path.join(settings.alb(),PC,SLOT[size]); O=settings.work('conv_%s.dat'%name); left,miss=pack(T,O,N_); log('from the AirLand file:',[k.split('\\')[-1] for k in left]); log('not in the AirLand file:',[k.split('\\')[-1] for k in miss])
     if write: shutil.copyfile(O,os.path.join(settings.import_folder(),PC,SLOT[size])); log('placed as',SLOT[size],os.path.getsize(O))
     return O
